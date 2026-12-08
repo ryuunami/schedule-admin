@@ -1,0 +1,67 @@
+description = '定时任务管理父工程'
+
+buildscript {
+    apply from: 'dependencies.gradle'
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/nexus/content/groups/public/') }
+        maven { url = uri('https://repo.spring.io/milestone') }
+        mavenCentral()
+    }
+    dependencies {
+        classpath libraries.'spring-boot-gradle-plugin'
+    }
+}
+
+allprojects {
+    group = project_group
+    version = project_version
+
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/nexus/content/groups/public/') }
+        maven { url = uri('https://repo.spring.io/milestone') }
+        mavenCentral()
+    }
+}
+
+subprojects {
+    apply plugin: 'idea'
+    apply plugin: 'java-library'
+    apply plugin: 'io.spring.dependency-management'
+
+    def javaRelease = (project.findProperty('project_jdk') ?: '21').toString().toInteger()
+
+    java {
+        sourceCompatibility = JavaVersion.toVersion(javaRelease)
+        targetCompatibility = JavaVersion.toVersion(javaRelease)
+    }
+
+    dependencyManagement {
+        imports {
+            mavenBom libraries.'spring-boot-dependencies'
+        }
+    }
+
+    dependencies {
+        compileOnly libraries.'lombok'
+        annotationProcessor libraries.'lombok'
+        testCompileOnly libraries.'lombok'
+        testAnnotationProcessor libraries.'lombok'
+
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
+        testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    }
+
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release = javaRelease
+        options.compilerArgs.add('-parameters')
+    }
+
+    tasks.withType(Javadoc).configureEach {
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+    }
+}

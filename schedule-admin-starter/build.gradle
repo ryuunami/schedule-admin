@@ -1,0 +1,56 @@
+description = 'Schedule Admin Spring Boot 4 自动装配 Starter（含内嵌前端管理界面）'
+
+def frontendRootDir = rootProject.file('schedule-admin-frontend')
+def frontendDistDir = new File(frontendRootDir, 'apps/web-tdesign/dist')
+def generatedFrontendResDir = layout.buildDirectory.dir('generated-resources/frontend')
+def shouldBuildFrontend = project.hasProperty('buildFrontend') && project.property('buildFrontend').toString().toBoolean()
+def isWindows = System.getProperty('os.name').toLowerCase().contains('windows')
+
+dependencies {
+    api project(':schedule-admin-core')
+    api libraries.'db-scheduler-spring'
+
+    implementation 'org.springframework.boot:spring-boot-autoconfigure'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+
+    compileOnly 'org.springframework.boot:spring-boot-starter-webmvc'
+    annotationProcessor 'org.springframework.boot:spring-boot-configuration-processor'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    testImplementation 'com.h2database:h2'
+}
+
+tasks.register('buildFrontend', Exec) {
+    group = 'frontend'
+    description = '使用 pnpm 构建 schedule-admin-frontend (web-tdesign) 静态资源'
+    workingDir = frontendRootDir
+    if (isWindows) {
+        commandLine 'cmd', '/c', 'pnpm', '--filter', '@vben/web-tdesign', 'run', 'build'
+    } else {
+        commandLine 'pnpm', '--filter', '@vben/web-tdesign', 'run', 'build'
+    }
+    onlyIf { shouldBuildFrontend }
+}
+
+tasks.register('syncFrontendResources', Copy) {
+    group = 'frontend'
+    description = '将前端打包产物同步到 Starter 类路径静态资源目录'
+    dependsOn tasks.named('buildFrontend')
+    from(frontendDistDir) {
+        into 'META-INF/resources/schedule-admin'
+    }
+    into generatedFrontendResDir
+    onlyIf { frontendDistDir.exists() }
+}
+
+sourceSets {
+    main {
+        resources {
+            srcDir generatedFrontendResDir
+        }
+    }
+}
+
+tasks.named('processResources') {
+    dependsOn tasks.named('syncFrontendResources')
+}

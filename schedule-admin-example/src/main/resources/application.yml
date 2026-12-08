@@ -1,0 +1,51 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /demo
+
+spring:
+  application:
+    name: schedule-admin-example
+  threads:
+    virtual:
+      enabled: true
+  # 默认使用零外部依赖 H2 内存库便于一键运行；生产可切换为 MySQL/PostgreSQL
+  datasource:
+    type: com.zaxxer.hikari.HikariDataSource
+    url: jdbc:h2:mem:schedule_admin;MODE=MySQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+db-scheduler:
+  enabled: true
+  threads: 10
+  polling-interval: 2s
+
+schedule-admin:
+  enabled: true
+  ui:
+    enabled: true
+    path: /schedule-admin
+    title: "Schedule Admin 示例控制台"
+  auth:
+    enabled: true
+    access-key: "admin"
+    secret-key: "admin123456"
+    token-ttl: 12h
+    allow-header-signature: true
+  schema:
+    # 示例工程开启自动建表；生产环境保持默认 false，手动执行 SQL 脚本
+    auto-init: true
+  log:
+    enabled: true
+    retention-days: 30
+    auto-cleanup: true
+  alert:
+    enabled: true
+    default-fail-threshold: 1
+    default-cooldown-minutes: 5
+    dingtalk:
+      enabled: false
+      webhook-url: ""
+      secret: ""

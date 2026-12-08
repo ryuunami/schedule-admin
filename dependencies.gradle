@@ -1,0 +1,15 @@
+ext.versions = [
+        springboot  : '4.2.0',
+        lombok      : '1.18.48',
+        dbscheduler : '17.2.0',
+        mysql       : '8.4.0',
+]
+
+ext.libraries = [
+        'spring-boot-gradle-plugin' : "org.springframework.boot:spring-boot-gradle-plugin:${versions.springboot}",
+        'spring-boot-dependencies'  : "org.springframework.boot:spring-boot-dependencies:${versions.springboot}",
+        'lombok'                    : "org.projectlombok:lombok:${versions.lombok}",
+        'db-scheduler'              : "com.github.kagkarlsson:db-scheduler:${versions.dbscheduler}",
+        'db-scheduler-spring'       : "com.github.kagkarlsson:db-scheduler-spring-boot-4-starter:${versions.dbscheduler}",
+        'mysql-connector-j'         : "com.mysql:mysql-connector-j:${versions.mysql}",
+]

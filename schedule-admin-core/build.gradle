@@ -1,0 +1,15 @@
+description = 'Schedule Admin 核心调度、日志、告警与管理接口模块'
+
+dependencies {
+    api libraries.'db-scheduler'
+
+    implementation 'org.springframework:spring-jdbc'
+    implementation 'org.springframework:spring-webmvc'
+    implementation 'tools.jackson.core:jackson-databind'
+
+    compileOnly 'jakarta.servlet:jakarta.servlet-api'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    testImplementation 'com.h2database:h2'
+}

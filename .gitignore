@@ -1,0 +1,73 @@
+### Gradle & Kotlin ###
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+.kotlin/
+
+### Logs & JVM Crash ###
+logs/
+*.log
+hs_err_pid*
+replay_pid*
+*.hprof
+
+### Local Config & Env ###
+.env
+.env.local
+.env.*.local
+**/application-local.yml
+**/application-local.yaml
+**/application-local.properties
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### Eclipse / STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code & AI Editors ###
+/.vscode/
+.cursor/
+.agent/
+.agents/
+.claude/
+.codex/
+
+### OS & Temp Files ###
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*~
+*.swp
+*.swo
+*.tmp
+*.bak
+
+### Frontend (详细规则由 schedule-admin-frontend/.gitignore 维护) ###
+**/node_modules/
+**/.turbo/

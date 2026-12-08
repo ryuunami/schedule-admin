@@ -1,0 +1,4 @@
+io.github.ryuunami.schedule.starter.ScheduleAdminSchemaAutoConfiguration
+io.github.ryuunami.schedule.starter.ScheduleAdminEngineAutoConfiguration
+io.github.ryuunami.schedule.starter.ScheduleAdminCoreAutoConfiguration
+io.github.ryuunami.schedule.starter.ScheduleAdminWebAutoConfiguration

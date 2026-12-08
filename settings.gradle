@@ -1,0 +1,4 @@
+rootProject.name = 'schedule-admin'
+include 'schedule-admin-core'
+include 'schedule-admin-starter'
+include 'schedule-admin-example'
