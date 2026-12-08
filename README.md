@@ -7,6 +7,8 @@
 ![db-scheduler](https://img.shields.io/badge/db--scheduler-17.2.0-0969DA)
 ![Vue](https://img.shields.io/badge/Vue-3.x%20(Vben%20Admin%20%2B%20TDesign)-4FC08D?logo=vuedotjs&logoColor=white)
 ![Gradle](https://img.shields.io/badge/Gradle-9.5-02303A?logo=gradle&logoColor=white)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.ryuunami.schedule/schedule-admin-starter?color=blue)](https://central.sonatype.com/artifact/io.github.ryuunami.schedule/schedule-admin-starter)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 `Schedule Admin` 基于轻量级高可靠数据库调度引擎 [db-scheduler](https://github.com/kagkarlsson/db-scheduler) 构建。业务系统无需独立部署庞重的外部调度中心，仅需引入 `schedule-admin-starter` 一个依赖，即可获得**任务蓝图自动发现、动态多实例 Cron 编排、在线启停与手动触发、全链路执行日志审计、多渠道状态告警（钉钉 / Webhook）以及开箱即用的内嵌 Web 管理控制台**。
 
@@ -15,6 +17,7 @@
 ## 目录
 
 - [核心特性](#核心特性)
+- [界面预览](#界面预览)
 - [工程模块结构](#工程模块结构)
 - [环境要求](#环境要求)
 - [快速开始（接入业务项目）](#快速开始接入业务项目)
@@ -31,6 +34,7 @@
 - [状态告警与自定义扩展](#状态告警与自定义扩展)
 - [本地源码构建与二次开发](#本地源码构建与二次开发)
 - [架构设计文档](#架构设计文档)
+- [开源协议](#开源协议)
 
 ---
 
@@ -48,16 +52,34 @@
 
 ---
 
+## 界面预览
+
+### 1. 任务管理（自动发现蓝图与多类型纳管）
+自动扫描 Spring 容器中的动态周期任务、静态周期任务与一次性延迟任务，按分组、类型检索并一键创建调度实例：
+
+![任务管理](docs/images/task.jpg)
+
+### 2. 实例管理（在线动态编排与实时启停触发）
+支持一蓝图多实例调度编排，在线修改 6 位 Cron 表达式、时区与 JSON 入参，支持启停切换、立即触发与失败次数观测：
+
+![实例管理](docs/images/instance.jpg)
+
+> 更多界面截图（[调度概览](docs/images/dashboard.jpg)、[调度日志](docs/images/log.jpg)、[告警通道](docs/images/alarm.jpg)）均已收录在 [docs/images/](docs/images/) 目录。
+
+---
+
 ## 工程模块结构
 
 ```text
 schedule-admin
 ├── docs/
-│   └── DESIGN.md                  # 架构设计与技术实现方案详述
+│   ├── DESIGN.md                  # 架构设计与技术实现方案详述
+│   └── images/                    # 控制台界面截图
 ├── schedule-admin-core/           # 核心库：蓝图扫描、动态任务封装、调度编排、异步日志、告警引擎、AK/SK 鉴权、REST API 及多库 DDL
 ├── schedule-admin-starter/        # Spring Boot 4 自动装配 Starter（聚合 core + db-scheduler-spring-boot-4-starter + 内嵌前端静态资源）
 ├── schedule-admin-frontend/       # 前端控制台源码（精简版 Vue Vben Admin 5 / apps/web-tdesign）
-└── schedule-admin-example/        # 集成示例工程（演示动态任务、静态周期任务、长耗时任务、一次性任务及异常告警）
+├── schedule-admin-example/        # 集成示例工程（演示动态任务、静态周期任务、长耗时任务、一次性任务及异常告警）
+└── LICENSE                        # MIT 开源协议
 ```
 
 ---
@@ -397,7 +419,7 @@ cd ..
 
 ### 3. 本地启动示例工程 (`schedule-admin-example`)
 
-查看或修改 `schedule-admin-example/src/main/resources/application.yml` 中的数据源配置（可使用 MySQL，或切换为 `jdbc:h2:mem:schedule_admin;MODE=MySQL;DB_CLOSE_DELAY=-1` 零外部依赖运行），然后执行：
+示例工程默认使用 H2 内存库（`jdbc:h2:mem:schedule_admin;MODE=MySQL;DB_CLOSE_DELAY=-1`）零外部依赖运行，也可在 `schedule-admin-example/src/main/resources/application.yml` 中按需切换为 MySQL 或 PostgreSQL，然后执行：
 
 ```bash
 ./gradlew :schedule-admin-example:bootRun
@@ -421,3 +443,9 @@ pnpm dev
 ## 架构设计文档
 
 更多关于模块边界、表结构 ER 图、异步日志与告警流水线、动态 `runtime-config.js` 挂载原理等深入设计细节，请参阅 [docs/DESIGN.md](docs/DESIGN.md)。
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
