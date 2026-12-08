@@ -46,11 +46,7 @@ tasks.register('syncFrontendResources', Copy) {
 sourceSets {
     main {
         resources {
-            srcDir generatedFrontendResDir
+            srcDir tasks.named('syncFrontendResources')
         }
     }
-}
-
-tasks.named('processResources') {
-    dependsOn tasks.named('syncFrontendResources')
 }

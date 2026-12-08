@@ -1,10 +1,7 @@
-description = '定时任务管理父工程'
-
 buildscript {
     apply from: 'dependencies.gradle'
     repositories {
         maven { url = uri('https://maven.aliyun.com/nexus/content/groups/public/') }
-        maven { url = uri('https://repo.spring.io/milestone') }
         mavenCentral()
     }
     dependencies {
@@ -12,13 +9,18 @@ buildscript {
     }
 }
 
+plugins {
+    id 'com.vanniktech.maven.publish' version '0.37.0' apply false
+}
+
+description = '定时任务管理父工程'
+
 allprojects {
     group = project_group
     version = project_version
 
     repositories {
         maven { url = uri('https://maven.aliyun.com/nexus/content/groups/public/') }
-        maven { url = uri('https://repo.spring.io/milestone') }
         mavenCentral()
     }
 }
@@ -59,9 +61,56 @@ subprojects {
 
     tasks.withType(Javadoc).configureEach {
         options.encoding = 'UTF-8'
+        options.addStringOption('Xdoclint:none', '-quiet')
     }
 
     tasks.withType(Test).configureEach {
         useJUnitPlatform()
+    }
+}
+
+def publishableNames = [
+        'schedule-admin-core'   : 'Schedule Admin Core',
+        'schedule-admin-starter': 'Schedule Admin Spring Boot Starter',
+]
+
+configure(subprojects.findAll { publishableNames.containsKey(it.name) }) { proj ->
+    apply plugin: 'com.vanniktech.maven.publish'
+
+    mavenPublishing {
+        publishToMavenCentral()
+        signAllPublications()
+
+        coordinates(proj.group.toString(), proj.name, proj.version.toString())
+
+        pom {
+            name = publishableNames[proj.name]
+            description = proj.provider { proj.description ?: publishableNames[proj.name] }
+            inceptionYear = '2026'
+            url = 'https://github.com/ryuunami/schedule-admin'
+
+            licenses {
+                license {
+                    name = 'MIT License'
+                    url = 'https://opensource.org/licenses/MIT'
+                    distribution = 'repo'
+                }
+            }
+
+            developers {
+                developer {
+                    id = 'ryuunami'
+                    name = 'ryuunami'
+                    email = 'ryuunami@outlook.com'
+                    url = 'https://github.com/ryuunami'
+                }
+            }
+
+            scm {
+                url = 'https://github.com/ryuunami/schedule-admin'
+                connection = 'scm:git:git://github.com/ryuunami/schedule-admin.git'
+                developerConnection = 'scm:git:ssh://git@github.com:ryuunami/schedule-admin.git'
+            }
+        }
     }
 }
