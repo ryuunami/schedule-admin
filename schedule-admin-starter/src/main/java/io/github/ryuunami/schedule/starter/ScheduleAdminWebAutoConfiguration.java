@@ -161,6 +161,6 @@ public class ScheduleAdminWebAutoConfiguration {
     private static String resolveVersion() {
         Package pkg = ScheduleAdminWebAutoConfiguration.class.getPackage();
         String v = (pkg != null) ? pkg.getImplementationVersion() : null;
-        return (v != null && !v.isBlank()) ? v : "0.0.1";
+        return (v != null && !v.isBlank()) ? v : "0.0.2";
     }
 }

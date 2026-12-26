@@ -24,7 +24,7 @@ function createRequestClient(options?: RequestClientOptions) {
       config.baseURL = getRuntimeConfig().apiBaseUrl;
       const accessStore = useAccessStore();
       if (accessStore.accessToken) {
-        config.headers.Authorization = `Bearer ${accessStore.accessToken}`;
+        config.headers['X-Schedule-Token'] = accessStore.accessToken;
       }
       return config;
     },

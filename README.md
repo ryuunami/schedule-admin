@@ -104,7 +104,7 @@ schedule-admin
 **Gradle (`build.gradle`)**：
 ```groovy
 dependencies {
-    implementation 'io.github.ryuunami.schedule:schedule-admin-starter:0.0.1'
+    implementation 'io.github.ryuunami.schedule:schedule-admin-starter:0.0.2'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     // 按需引入你的数据库驱动，例如 MySQL / PostgreSQL
     runtimeOnly 'com.mysql:mysql-connector-j'
@@ -116,7 +116,7 @@ dependencies {
 <dependency>
     <groupId>io.github.ryuunami.schedule</groupId>
     <artifactId>schedule-admin-starter</artifactId>
-    <version>0.0.1</version>
+    <version>0.0.2</version>
 </dependency>
 ```
 
@@ -317,9 +317,9 @@ http://<host>:<port>/<context-path>/schedule-admin/
 
 ## 访问鉴权与开放 API 调用
 
-- **与宿主 Spring Security 兼容**：`ScheduleAdminAuthFilter` 仅拦截 `{ui.path}/api/**` 路径，绝不干扰宿主业务接口。如果宿主项目启用了 Spring Security，只需在 Security 配置中 `permitAll()` 放行 `/schedule-admin/**` 交由本组件内置 AK/SK 鉴权，或者设置 `schedule-admin.auth.enabled: false` 完全交由宿主鉴权体系接管。
+- **与宿主 Spring Security 兼容**：`ScheduleAdminAuthFilter` 仅拦截 `{ui.path}/api/**` 路径，绝不干扰宿主业务接口。登录态 Token 默认通过专属请求头 `X-Schedule-Token` 传递，不会与宿主 OAuth2 Resource Server 或 API 网关的 `Authorization: Bearer` JWT 过滤器冲突。若宿主项目启用了 Spring Security，只需在 Security 配置中 `permitAll()` 放行 `/schedule-admin/**` 交由本组件内置 AK/SK 鉴权，或者设置 `schedule-admin.auth.enabled: false` 完全交由宿主鉴权体系接管。
 - **两种 API 认证方式**：
-  1. **Bearer Token**：调用 `POST {ui.path}/api/auth/login` 传入 `{ "accessKey": "...", "secretKey": "..." }` 获取 `token`，后续请求携带 `Authorization: Bearer <token>`。
+  1. **Token 请求头（推荐 `X-Schedule-Token`，兼容 `Authorization: Bearer`）**：调用 `POST {ui.path}/api/auth/login` 传入 `{ "accessKey": "...", "secretKey": "..." }` 获取 `token`，后续请求携带 `X-Schedule-Token: <token>`（服务端同时向后兼容 `Authorization: Bearer <token>`；若宿主启用了 `oauth2ResourceServer().jwt(...)` 且仍使用旧版 `Bearer` 头，需单独配置一条不启用 `oauth2ResourceServer` 的 `SecurityFilterChain` 放行 `/schedule-admin/**`）。
   2. **请求头 HMAC 签名直调**（适合运维脚本 / CI / 外部系统集成，需 `allow-header-signature: true`）：
 
 ### 外部脚本签名直调示例

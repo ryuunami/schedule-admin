@@ -107,20 +107,28 @@ class ScheduleAdminIntegrationTest {
                 .contains("订单数据同步")
                 .contains("long-running-demo-task");
 
-        // 5.1 验证蓝图服务端筛选分页接口
+        // 5.1 验证蓝图服务端筛选分页接口（使用专属请求头 X-Schedule-Token）
         String blueprintsPageBody = client.get()
                 .uri("/schedule-admin/api/blueprints/page?type=DYNAMIC_RECURRING&keyword=order&page=1&size=10")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .retrieve()
                 .body(String.class);
         JsonNode bpPageData = jsonMapper.readTree(blueprintsPageBody).path("data");
         assertThat(bpPageData.path("total").asLong()).isEqualTo(1L);
         assertThat(bpPageData.path("records").get(0).path("taskName").asString()).isEqualTo("order-sync-task");
 
+        // 5.2 验证旧版 Authorization: Bearer 向后兼容
+        String authMeBody = client.get()
+                .uri("/schedule-admin/api/auth/me")
+                .header("Authorization", "Bearer " + token)
+                .retrieve()
+                .body(String.class);
+        assertThat(jsonMapper.readTree(authMeBody).path("data").path("accessKey").asString()).isEqualTo("admin");
+
         // 6. 验证 Cron 预览接口
         String previewBody = client.post()
                 .uri("/schedule-admin/api/cron/preview")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("cronExpression", "0 0 * * * *", "timeZone", "Asia/Shanghai", "count", 5))
                 .retrieve()
@@ -131,7 +139,7 @@ class ScheduleAdminIntegrationTest {
         // 7. 动态创建实例并立即触发，等待执行完成并验证 SUCCESS 日志入库
         String createdBody = client.post()
                 .uri("/schedule-admin/api/instances")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
                         "taskName", "order-sync-task",
@@ -148,7 +156,7 @@ class ScheduleAdminIntegrationTest {
 
         client.post()
                 .uri("/schedule-admin/api/instances/order-sync-task/tenant-a/trigger")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .retrieve()
                 .toBodilessEntity();
 
@@ -159,7 +167,7 @@ class ScheduleAdminIntegrationTest {
         // 8. 创建一个已停用的模拟失败任务实例，通过临时试跑验证 FAILED 日志与异常堆栈入库
         client.post()
                 .uri("/schedule-admin/api/instances")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
                         "taskName", "report-generate-task",
@@ -174,7 +182,7 @@ class ScheduleAdminIntegrationTest {
 
         client.post()
                 .uri("/schedule-admin/api/instances/report-generate-task/daily-fail-demo/trigger")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .retrieve()
                 .toBodilessEntity();
 
@@ -185,7 +193,7 @@ class ScheduleAdminIntegrationTest {
         String failedLogId = failedLog.path("id").asString();
         String logDetailBody = client.get()
                 .uri("/schedule-admin/api/logs/" + failedLogId)
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .retrieve()
                 .body(String.class);
         assertThat(jsonMapper.readTree(logDetailBody).path("data").path("exceptionStacktrace").asString())
@@ -194,7 +202,7 @@ class ScheduleAdminIntegrationTest {
         // 9. 验证告警通道管理 CRUD 及 Secret 脱敏
         String chCreated = client.post()
                 .uri("/schedule-admin/api/alert/channels")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of(
                         "channelName", "运维钉钉群",
@@ -215,14 +223,14 @@ class ScheduleAdminIntegrationTest {
 
         client.delete()
                 .uri("/schedule-admin/api/alert/channels/" + channelId)
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .retrieve()
                 .toBodilessEntity();
 
         // 10. 验证首页仪表盘统计接口
         String summaryBody = client.get()
                 .uri("/schedule-admin/api/dashboard/summary")
-                .header("Authorization", "Bearer " + token)
+                .header("X-Schedule-Token", token)
                 .retrieve()
                 .body(String.class);
         JsonNode summary = jsonMapper.readTree(summaryBody).path("data");
@@ -241,7 +249,7 @@ class ScheduleAdminIntegrationTest {
                             .queryParam("taskInstance", instance)
                             .queryParam("status", expectedStatus)
                             .build())
-                    .header("Authorization", "Bearer " + token)
+                    .header("X-Schedule-Token", token)
                     .retrieve()
                     .body(String.class);
             JsonNode records = jsonMapper.readTree(body).path("data").path("records");

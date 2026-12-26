@@ -19,6 +19,7 @@ import java.util.Optional;
 public class ScheduleAdminAuthFilter extends OncePerRequestFilter {
 
     public static final String PRINCIPAL_ATTRIBUTE = "SCHEDULE_ADMIN_PRINCIPAL";
+    public static final String TOKEN_HEADER = "X-Schedule-Token";
 
     private final ScheduleAdminAuthService authService;
     private final String apiPrefix;
@@ -73,6 +74,16 @@ public class ScheduleAdminAuthFilter extends OncePerRequestFilter {
     }
 
     private Optional<String> authenticate(HttpServletRequest request, String pathWithinApp) {
+        // 优先读取专属请求头 X-Schedule-Token，避免与宿主 Spring Security OAuth2 或网关的 Authorization: Bearer 冲突
+        String scheduleToken = request.getHeader(TOKEN_HEADER);
+        if (scheduleToken != null && !scheduleToken.isBlank()) {
+            Optional<String> verified = authService.verifyBearerToken(scheduleToken.trim());
+            if (verified.isPresent()) {
+                return verified;
+            }
+        }
+
+        // 向后兼容旧版 Authorization: Bearer <token> 调用方式
         String authHeader = request.getHeader("Authorization");
         if (authHeader != null && authHeader.regionMatches(true, 0, "Bearer ", 0, 7)) {
             String token = authHeader.substring(7).trim();

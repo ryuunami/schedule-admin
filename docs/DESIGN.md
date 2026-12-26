@@ -82,7 +82,7 @@ flowchart TB
 ```mermaid
 flowchart LR
     User["运维/开发人员浏览器"] --> UI["内嵌 Vben 管理页面\n/{ctx}/schedule-admin/"]
-    UI -- "Bearer Token / AK-SK" --> Filter["ScheduleAdminAuthFilter"]
+    UI -- "X-Schedule-Token / AK-SK" --> Filter["ScheduleAdminAuthFilter"]
     Filter --> API["REST Controllers\n/{ctx}/schedule-admin/api/**"]
 
     API --> BlueprintSvc["TaskBlueprintService\n(扫描 Task Bean)"]
@@ -191,7 +191,7 @@ public @interface TaskMeta {
   1. 浏览器访问 `/schedule-admin/`，静态资源直接返回以渲染 Vben 登录页；同时前端请求 `GET /schedule-admin/api/public/config` 得知 `authEnabled: true`。
   2. 用户在登录页输入 `AccessKey` 与 `SecretKey`，调用 `POST /schedule-admin/api/auth/login`。
   3. 后端采用常量时间比对（`MessageDigest.isEqual`）验证 AK/SK；校验通过后使用 `secretKey` 派生的密钥签发 **HMAC-SHA256 紧凑无状态 Token**（格式 `base64url(payload).base64url(signature)`，内含 `ak`、`iat`、`exp`，默认有效期 12 小时）。
-  4. 前端缓存 Token 并在后续请求头携带 `Authorization: Bearer <token>`。集群任意节点因共享同一 `secretKey` 均可无状态验签，**无需 Redis/Session 共享**。
+  4. 前端缓存 Token 并在后续请求头携带专属头 `X-Schedule-Token: <token>`（服务端同时向后兼容 `Authorization: Bearer <token>`），避免与宿主 Spring Security OAuth2 Resource Server 或 API 网关的 `Bearer` JWT 校验冲突。集群任意节点因共享同一 `secretKey` 均可无状态验签，**无需 Redis/Session 共享**。
 - **脚本 / 外部系统直调 API**：
   - 支持直接携带签名头：`X-Schedule-Access-Key`、`X-Schedule-Timestamp`（防重放，默认允许 ±5 分钟偏差）、`X-Schedule-Signature`（`HMAC_SHA256(secretKey, method + "\n" + path + "\n" + timestamp)`）。
 - **与宿主 Spring Security 兼容**：
@@ -504,7 +504,7 @@ sequenceDiagram
        uiBasePath: "/project-name/schedule-admin",
        authEnabled: true,
        title: "Schedule Admin",
-       version: "0.0.1"
+       version: "0.0.2"
      };
      ```
    - **静态资源映射**：在 `WebMvcConfigurer#addResourceHandlers` 中将 `{ui.path}/**` 映射到 `classpath:/META-INF/resources/schedule-admin/`（对带 hash 的 `/assets/**` 设置长期强缓存，对 `index.html` 设置 `no-cache`）。
