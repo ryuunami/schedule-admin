@@ -1,5 +1,6 @@
 package io.github.ryuunami.schedule.starter;
 
+import io.github.ryuunami.schedule.core.security.ScheduleAdminAuthMode;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -33,9 +34,15 @@ public class ScheduleAdminProperties {
     @Data
     public static class UiProperties {
         /**
-         * 是否启用管理页面与后端管理 API。
+         * 是否启用 Web 管理模块总开关（控制后端管理 API 与内嵌前端页面）。
          */
         private boolean enabled = true;
+
+        /**
+         * 是否启用内嵌独立前端静态页面与入口控制器（设为 false 时关闭独立管理界面，仅保留后端管理 REST API，
+         * 适用于已将前端页面原生集成到业务统一管理后台的场景）。
+         */
+        private boolean staticEnabled = true;
 
         /**
          * 管理页面及接口挂载路径（相对于 server.servlet.context-path），默认 /schedule-admin。
@@ -51,17 +58,23 @@ public class ScheduleAdminProperties {
     @Data
     public static class AuthProperties {
         /**
-         * 是否启用 AK/SK 访问权限校验。
+         * 是否启用内置 AK/SK 访问权限校验。
          */
         private boolean enabled = true;
 
         /**
-         * 访问密钥 ID（留空且开启鉴权时将在启动时自动生成并打印至日志）。
+         * 鉴权模式：AK_SK（默认）、HYBRID（外部鉴权优先，未认证时回退 AK/SK）、
+         * EXTERNAL（纯外部鉴权，交由宿主安全框架/网关拦截，仅解析操作人）。
+         */
+        private ScheduleAdminAuthMode mode = ScheduleAdminAuthMode.AK_SK;
+
+        /**
+         * 访问密钥 ID（留空且处于 AK_SK / HYBRID 鉴权模式时将在启动时自动生成并打印至日志）。
          */
         private String accessKey = "";
 
         /**
-         * 访问密钥 Secret（留空且开启鉴权时将在启动时自动生成并打印至日志）。
+         * 访问密钥 Secret（留空且处于 AK_SK / HYBRID 鉴权模式时将在启动时自动生成并打印至日志）。
          */
         private String secretKey = "";
 
@@ -74,6 +87,12 @@ public class ScheduleAdminProperties {
          * 是否允许外部系统通过 X-Schedule-Access-Key / Timestamp / Signature 请求头直调 API。
          */
         private boolean allowHeaderSignature = true;
+
+        /**
+         * 鉴权过滤器执行顺序（默认 0，位于 Spring Security FilterChain 默认顺序 -100 之后，
+         * 以便在 HYBRID / EXTERNAL 模式下读取宿主已认证的 Principal）。
+         */
+        private int filterOrder = 0;
     }
 
     @Data

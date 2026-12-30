@@ -504,7 +504,7 @@ sequenceDiagram
        uiBasePath: "/project-name/schedule-admin",
        authEnabled: true,
        title: "Schedule Admin",
-       version: "0.0.2"
+       version: "0.0.3"
      };
      ```
    - **静态资源映射**：在 `WebMvcConfigurer#addResourceHandlers` 中将 `{ui.path}/**` 映射到 `classpath:/META-INF/resources/schedule-admin/`（对带 hash 的 `/assets/**` 设置长期强缓存，对 `index.html` 设置 `no-cache`）。

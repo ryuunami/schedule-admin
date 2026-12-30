@@ -3,7 +3,9 @@ package io.github.ryuunami.schedule.starter;
 import com.github.kagkarlsson.scheduler.serializer.Jackson3Serializer;
 import io.github.ryuunami.schedule.core.alert.AlertService;
 import io.github.ryuunami.schedule.core.security.ScheduleAdminAuthFilter;
+import io.github.ryuunami.schedule.core.security.ScheduleAdminAuthMode;
 import io.github.ryuunami.schedule.core.security.ScheduleAdminAuthService;
+import io.github.ryuunami.schedule.core.security.ScheduleAdminExternalAuthenticator;
 import io.github.ryuunami.schedule.core.service.CronScheduleService;
 import io.github.ryuunami.schedule.core.service.DashboardService;
 import io.github.ryuunami.schedule.core.service.ExecutionLogService;
@@ -25,7 +27,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.Ordered;
 import org.springframework.web.servlet.DispatcherServlet;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,7 +34,7 @@ import java.security.SecureRandom;
 import java.util.HexFormat;
 
 /**
- * Web 管理接口、内嵌前端静态资源与 AK/SK 鉴权过滤器自动装配。
+ * Web 管理接口、内嵌前端静态资源与多模式鉴权过滤器自动装配。
  */
 @Slf4j
 @AutoConfiguration(after = ScheduleAdminCoreAutoConfiguration.class)
@@ -51,10 +52,12 @@ public class ScheduleAdminWebAutoConfiguration {
             ScheduleAdminProperties properties,
             ObjectProvider<JsonMapper> jsonMapperProvider) {
         ScheduleAdminProperties.AuthProperties auth = properties.getAuth();
+        ScheduleAdminAuthMode mode = auth.getMode() != null ? auth.getMode() : ScheduleAdminAuthMode.AK_SK;
+        boolean effectiveAkSkEnabled = auth.isEnabled() && mode != ScheduleAdminAuthMode.EXTERNAL;
         String ak = auth.getAccessKey();
         String sk = auth.getSecretKey();
 
-        if (auth.isEnabled() && (ak == null || ak.isBlank() || sk == null || sk.isBlank())) {
+        if (effectiveAkSkEnabled && (ak == null || ak.isBlank() || sk == null || sk.isBlank())) {
             SecureRandom random = new SecureRandom();
             if (ak == null || ak.isBlank()) {
                 ak = "sa_" + randomHex(random, 8);
@@ -74,7 +77,7 @@ public class ScheduleAdminWebAutoConfiguration {
         }
 
         return new ScheduleAdminAuthService(
-                auth.isEnabled(),
+                effectiveAkSkEnabled,
                 ak,
                 sk,
                 auth.getTokenTtl(),
@@ -83,18 +86,33 @@ public class ScheduleAdminWebAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    public ScheduleAdminExternalAuthenticator scheduleAdminExternalAuthenticator() {
+        return ScheduleAdminExternalAuthenticator.servletPrincipal();
+    }
+
+    @Bean
     @ConditionalOnMissingBean(name = "scheduleAdminAuthFilterRegistration")
     public FilterRegistrationBean<ScheduleAdminAuthFilter> scheduleAdminAuthFilterRegistration(
             ScheduleAdminAuthService authService,
             ScheduleAdminProperties properties,
+            ObjectProvider<ScheduleAdminExternalAuthenticator> externalAuthenticatorProvider,
             ObjectProvider<JsonMapper> jsonMapperProvider) {
         String uiPath = ScheduleAdminUiController.normalizePath(properties.getUi().getPath());
+        ScheduleAdminProperties.AuthProperties auth = properties.getAuth();
+        ScheduleAdminAuthMode mode = auth.getMode() != null ? auth.getMode() : ScheduleAdminAuthMode.AK_SK;
+        ScheduleAdminExternalAuthenticator externalAuthenticator = externalAuthenticatorProvider
+                .getIfAvailable(ScheduleAdminExternalAuthenticator::servletPrincipal);
         ScheduleAdminAuthFilter filter = new ScheduleAdminAuthFilter(
-                authService, uiPath, jsonMapperProvider.getIfAvailable(Jackson3Serializer::getDefaultJsonMapper));
+                authService,
+                uiPath,
+                jsonMapperProvider.getIfAvailable(Jackson3Serializer::getDefaultJsonMapper),
+                mode,
+                externalAuthenticator);
         FilterRegistrationBean<ScheduleAdminAuthFilter> reg = new FilterRegistrationBean<>(filter);
         reg.setName("scheduleAdminAuthFilter");
         reg.addUrlPatterns(uiPath + "/api/*");
-        reg.setOrder(Ordered.HIGHEST_PRECEDENCE + 50);
+        reg.setOrder(auth.getFilterOrder());
         return reg;
     }
 
@@ -135,12 +153,14 @@ public class ScheduleAdminWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "schedule-admin.ui", name = "static-enabled", havingValue = "true", matchIfMissing = true)
     public ScheduleAdminUiController scheduleAdminUiController(
+            ScheduleAdminAuthService authService,
             ScheduleAdminProperties properties,
             ObjectProvider<JsonMapper> jsonMapperProvider) {
         return new ScheduleAdminUiController(
                 properties.getUi().getPath(),
-                properties.getAuth().isEnabled(),
+                authService.isEnabled(),
                 properties.getUi().getTitle(),
                 VERSION,
                 jsonMapperProvider.getIfAvailable(Jackson3Serializer::getDefaultJsonMapper));
@@ -148,6 +168,7 @@ public class ScheduleAdminWebAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnProperty(prefix = "schedule-admin.ui", name = "static-enabled", havingValue = "true", matchIfMissing = true)
     public ScheduleAdminResourceConfigurer scheduleAdminResourceConfigurer(ScheduleAdminProperties properties) {
         return new ScheduleAdminResourceConfigurer(properties.getUi().getPath());
     }
@@ -161,6 +182,6 @@ public class ScheduleAdminWebAutoConfiguration {
     private static String resolveVersion() {
         Package pkg = ScheduleAdminWebAutoConfiguration.class.getPackage();
         String v = (pkg != null) ? pkg.getImplementationVersion() : null;
-        return (v != null && !v.isBlank()) ? v : "0.0.2";
+        return (v != null && !v.isBlank()) ? v : "0.0.3";
     }
 }

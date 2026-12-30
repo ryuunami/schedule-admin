@@ -15,6 +15,13 @@ import java.util.Optional;
 
 /**
  * 轻量独立鉴权过滤器：仅拦截 Schedule Admin 自身管理 API，不强依赖 Spring Security，不干扰宿主业务接口。
+ * <p>
+ * 支持三种鉴权模式（{@link ScheduleAdminAuthMode}）：
+ * <ul>
+ *   <li>{@link ScheduleAdminAuthMode#AK_SK}：默认模式，仅校验内置 Token 或 AK/SK 请求头签名；</li>
+ *   <li>{@link ScheduleAdminAuthMode#HYBRID}：双轨模式，优先信任外部鉴权 SPI，未认证则回退至 AK/SK；</li>
+ *   <li>{@link ScheduleAdminAuthMode#EXTERNAL}：外部委托模式，由宿主框架负责拦截，仅通过 SPI 识别操作人。</li>
+ * </ul>
  */
 public class ScheduleAdminAuthFilter extends OncePerRequestFilter {
 
@@ -24,12 +31,26 @@ public class ScheduleAdminAuthFilter extends OncePerRequestFilter {
     private final ScheduleAdminAuthService authService;
     private final String apiPrefix;
     private final JsonMapper jsonMapper;
+    private final ScheduleAdminAuthMode authMode;
+    private final ScheduleAdminExternalAuthenticator externalAuthenticator;
 
     public ScheduleAdminAuthFilter(ScheduleAdminAuthService authService, String uiBasePath, JsonMapper jsonMapper) {
+        this(authService, uiBasePath, jsonMapper, ScheduleAdminAuthMode.AK_SK, null);
+    }
+
+    public ScheduleAdminAuthFilter(ScheduleAdminAuthService authService,
+                                   String uiBasePath,
+                                   JsonMapper jsonMapper,
+                                   ScheduleAdminAuthMode authMode,
+                                   ScheduleAdminExternalAuthenticator externalAuthenticator) {
         this.authService = authService;
         String normalized = normalizePath(uiBasePath);
         this.apiPrefix = normalized + "/api";
         this.jsonMapper = jsonMapper;
+        this.authMode = authMode != null ? authMode : ScheduleAdminAuthMode.AK_SK;
+        this.externalAuthenticator = externalAuthenticator != null
+                ? externalAuthenticator
+                : ScheduleAdminExternalAuthenticator.servletPrincipal();
     }
 
     @Override
@@ -53,10 +74,22 @@ public class ScheduleAdminAuthFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (!authService.isEnabled()) {
-            request.setAttribute(PRINCIPAL_ATTRIBUTE, "anonymous");
+        // 外部委托模式或关闭内置鉴权：直接放行，同时尝试通过 SPI 提取外部操作人用于审计
+        if (authMode == ScheduleAdminAuthMode.EXTERNAL || !authService.isEnabled()) {
+            String principal = resolveExternalPrincipal(request).orElse("anonymous");
+            request.setAttribute(PRINCIPAL_ATTRIBUTE, principal);
             filterChain.doFilter(request, response);
             return;
+        }
+
+        // 双轨模式：优先识别宿主外部已认证身份
+        if (authMode == ScheduleAdminAuthMode.HYBRID) {
+            Optional<String> externalPrincipal = resolveExternalPrincipal(request);
+            if (externalPrincipal.isPresent()) {
+                request.setAttribute(PRINCIPAL_ATTRIBUTE, externalPrincipal.get());
+                filterChain.doFilter(request, response);
+                return;
+            }
         }
 
         Optional<String> principal = authenticate(request, pathWithinApp);
@@ -71,6 +104,17 @@ public class ScheduleAdminAuthFilter extends OncePerRequestFilter {
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         ApiResponse<Void> body = ApiResponse.error(401, "未认证或凭证已失效，请重新登录");
         response.getWriter().write(jsonMapper.writeValueAsString(body));
+    }
+
+    private Optional<String> resolveExternalPrincipal(HttpServletRequest request) {
+        if (externalAuthenticator == null) {
+            return Optional.empty();
+        }
+        Optional<String> result = externalAuthenticator.authenticate(request);
+        if (result == null) {
+            return Optional.empty();
+        }
+        return result.map(String::trim).filter(s -> !s.isEmpty());
     }
 
     private Optional<String> authenticate(HttpServletRequest request, String pathWithinApp) {

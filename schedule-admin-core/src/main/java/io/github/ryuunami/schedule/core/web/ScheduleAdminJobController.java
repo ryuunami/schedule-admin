@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 
 /**
@@ -146,8 +147,24 @@ public class ScheduleAdminJobController {
     }
 
     private static String operator(HttpServletRequest request) {
-        Object principal = request.getAttribute(ScheduleAdminAuthFilter.PRINCIPAL_ATTRIBUTE);
-        return principal != null ? principal.toString() : "system";
+        Object principalAttr = request.getAttribute(ScheduleAdminAuthFilter.PRINCIPAL_ATTRIBUTE);
+        if (principalAttr != null) {
+            String value = principalAttr.toString().trim();
+            if (!value.isEmpty() && !"anonymous".equals(value)) {
+                return value;
+            }
+        }
+        Principal userPrincipal = request.getUserPrincipal();
+        if (userPrincipal != null) {
+            String name = userPrincipal.getName();
+            if (name != null && !name.isBlank() && !"anonymousUser".equals(name)) {
+                return name.trim();
+            }
+        }
+        if (principalAttr != null && !principalAttr.toString().isBlank()) {
+            return principalAttr.toString().trim();
+        }
+        return "system";
     }
 
     public record CronPreviewRequest(String cronExpression, String timeZone, Integer count) {

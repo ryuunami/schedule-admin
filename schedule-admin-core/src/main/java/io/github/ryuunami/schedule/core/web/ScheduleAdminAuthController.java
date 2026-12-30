@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
+
 /**
  * 公共配置与 AK/SK 登录鉴权控制器。
  */
@@ -41,8 +43,26 @@ public class ScheduleAdminAuthController {
 
     @GetMapping("/auth/me")
     public ApiResponse<CurrentUserResponse> currentUser(HttpServletRequest request) {
-        Object principal = request.getAttribute(ScheduleAdminAuthFilter.PRINCIPAL_ATTRIBUTE);
-        String accessKey = principal != null ? principal.toString() : "anonymous";
+        Object principalAttr = request.getAttribute(ScheduleAdminAuthFilter.PRINCIPAL_ATTRIBUTE);
+        String accessKey = null;
+        if (principalAttr != null) {
+            String value = principalAttr.toString().trim();
+            if (!value.isEmpty() && !"anonymous".equals(value)) {
+                accessKey = value;
+            }
+        }
+        if (accessKey == null) {
+            Principal userPrincipal = request.getUserPrincipal();
+            if (userPrincipal != null) {
+                String name = userPrincipal.getName();
+                if (name != null && !name.isBlank() && !"anonymousUser".equals(name)) {
+                    accessKey = name.trim();
+                }
+            }
+        }
+        if (accessKey == null) {
+            accessKey = "anonymous";
+        }
         return ApiResponse.ok(new CurrentUserResponse(accessKey, authService.isEnabled()));
     }
 

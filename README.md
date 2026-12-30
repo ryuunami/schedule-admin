@@ -104,7 +104,7 @@ schedule-admin
 **Gradle (`build.gradle`)**：
 ```groovy
 dependencies {
-    implementation 'io.github.ryuunami.schedule:schedule-admin-starter:0.0.2'
+    implementation 'io.github.ryuunami.schedule:schedule-admin-starter:0.0.3'
     implementation 'org.springframework.boot:spring-boot-starter-web'
     // 按需引入你的数据库驱动，例如 MySQL / PostgreSQL
     runtimeOnly 'com.mysql:mysql-connector-j'
@@ -116,7 +116,7 @@ dependencies {
 <dependency>
     <groupId>io.github.ryuunami.schedule</groupId>
     <artifactId>schedule-admin-starter</artifactId>
-    <version>0.0.2</version>
+    <version>0.0.3</version>
 </dependency>
 ```
 
@@ -283,14 +283,17 @@ http://<host>:<port>/<context-path>/schedule-admin/
 | :--- | :--- | :--- |
 | `schedule-admin.enabled` | `true` | 是否启用 Schedule Admin 组件总开关 |
 | `schedule-admin.reconcile-on-startup` | `true` | 启动时是否自动将 `schedule_admin_job_config` 中已启用的动态实例对齐同步至 `scheduled_tasks` 表 |
-| `schedule-admin.ui.enabled` | `true` | 是否启用内嵌 Web 控制台及后端管理 REST API |
+| `schedule-admin.ui.enabled` | `true` | Web 管理模块总开关（控制后端管理 REST API 与内嵌独立前端） |
+| `schedule-admin.ui.static-enabled` | `true` | 是否启用内嵌独立前端静态页面与 `runtime-config.js`（设为 `false` 时关闭独立控制台页面，仅保留 `/api/**` 接口，适用于统一中台原生集成） |
 | `schedule-admin.ui.path` | `/schedule-admin` | 管理控制台及 API 挂载路径（相对于 `server.servlet.context-path`） |
 | `schedule-admin.ui.title` | `Schedule Admin` | 管理控制台页面标题 |
-| `schedule-admin.auth.enabled` | `true` | 是否开启 AK/SK 访问鉴权（若交由宿主网关或 Spring Security 统一鉴权，可设为 `false`） |
-| `schedule-admin.auth.access-key` | `""` | 登录与 API 访问 AccessKey（留空且开启鉴权时启动自动生成随机值并打印日志） |
-| `schedule-admin.auth.secret-key` | `""` | 登录与 API 访问 SecretKey（留空且开启鉴权时启动自动生成随机值并打印日志） |
+| `schedule-admin.auth.enabled` | `true` | 是否开启内置 AK/SK 访问鉴权（设为 `false` 时跳过 AK/SK 拦截，但仍会通过 SPI 解析外部操作人用于审计） |
+| `schedule-admin.auth.mode` | `AK_SK` | 鉴权模式：`AK_SK`（默认内置 AK/SK）、`HYBRID`（外部鉴权优先，未认证时回退 AK/SK）、`EXTERNAL`（纯外部委托鉴权，交由宿主安全框架/网关拦截并解析操作人） |
+| `schedule-admin.auth.access-key` | `""` | 登录与 API 访问 AccessKey（留空且处于 `AK_SK` / `HYBRID` 模式时启动自动生成随机值并打印日志） |
+| `schedule-admin.auth.secret-key` | `""` | 登录与 API 访问 SecretKey（留空且处于 `AK_SK` / `HYBRID` 模式时启动自动生成随机值并打印日志） |
 | `schedule-admin.auth.token-ttl` | `12h` | 控制台登录后签发的无状态 HMAC-SHA256 Token 有效期 |
 | `schedule-admin.auth.allow-header-signature` | `true` | 是否允许外部系统通过 `X-Schedule-*` 签名请求头免登录直调 API |
+| `schedule-admin.auth.filter-order` | `0` | 鉴权过滤器执行顺序（默认 `0`，排在 Spring Security 默认顺序 `-100` 之后，以便在 `HYBRID` / `EXTERNAL` 模式下读取已认证的 `Principal`） |
 | `schedule-admin.schema.auto-init` | `false` | 启动时是否自动执行内置建表脚本（开发/演示可开启，生产建议关闭并手动执行 SQL） |
 | `schedule-admin.schema.table-prefix` | `""` | 自定义扩展表前缀（仅作用于 3 张 `schedule_admin_*` 表，不影响原生 `scheduled_tasks` 表） |
 | `schedule-admin.log.enabled` | `true` | 是否开启任务执行日志监听与持久化 |
@@ -317,8 +320,25 @@ http://<host>:<port>/<context-path>/schedule-admin/
 
 ## 访问鉴权与开放 API 调用
 
-- **与宿主 Spring Security 兼容**：`ScheduleAdminAuthFilter` 仅拦截 `{ui.path}/api/**` 路径，绝不干扰宿主业务接口。登录态 Token 默认通过专属请求头 `X-Schedule-Token` 传递，不会与宿主 OAuth2 Resource Server 或 API 网关的 `Authorization: Bearer` JWT 过滤器冲突。若宿主项目启用了 Spring Security，只需在 Security 配置中 `permitAll()` 放行 `/schedule-admin/**` 交由本组件内置 AK/SK 鉴权，或者设置 `schedule-admin.auth.enabled: false` 完全交由宿主鉴权体系接管。
-- **两种 API 认证方式**：
+- **与宿主统一认证体系融合（推荐 `0.0.3+`）**：
+  - `ScheduleAdminAuthFilter` 默认执行顺序为 `0`（位于 Spring Security FilterChain `-100` 之后），仅拦截 `{ui.path}/api/**`，不强依赖 Spring Security。
+  - **场景 A：完全融入统一管理后台（关闭独立页，纯走宿主 OAuth2 / 网关鉴权）**：
+    - 配置 `schedule-admin.ui.static-enabled: false` 与 `schedule-admin.auth.mode: external`；
+    - 宿主 Spring Security / 网关对 `{ui.path}/api/**` 启用鉴权（不再 `permitAll()`）；
+    - 组件自动从 `HttpServletRequest#getUserPrincipal()` 读取真实登录用户名写入 `updated_by` 审计字段。
+  - **场景 B：统一后台免登 + 保留独立运维页面（双轨兼容）**：
+    - 配置 `schedule-admin.auth.mode: hybrid`；
+    - 宿主 Spring Security 放行 `{ui.path}/**`（携带有效 `Authorization: Bearer <JWT>` 时自动通过并解析真实用户名；未携带宿主 JWT 时自动回退校验 `X-Schedule-Token` 或 AK/SK 签名）。
+  - **自定义外部鉴权 SPI（`ScheduleAdminExternalAuthenticator`）**：
+    - 若宿主使用 Sa-Token、Shiro 或网关透传请求头（如 `X-User-Name`），只需注册一个 `ScheduleAdminExternalAuthenticator` Bean 即可无缝接管外部身份识别与操作人审计：
+      ```java
+      @Bean
+      public ScheduleAdminExternalAuthenticator scheduleAdminExternalAuthenticator() {
+          return request -> Optional.ofNullable(request.getHeader("X-User-Name"))
+                  .filter(name -> !name.isBlank());
+      }
+      ```
+- **内置 AK/SK 的两种 API 认证方式**：
   1. **Token 请求头（推荐 `X-Schedule-Token`，兼容 `Authorization: Bearer`）**：调用 `POST {ui.path}/api/auth/login` 传入 `{ "accessKey": "...", "secretKey": "..." }` 获取 `token`，后续请求携带 `X-Schedule-Token: <token>`（服务端同时向后兼容 `Authorization: Bearer <token>`；若宿主启用了 `oauth2ResourceServer().jwt(...)` 且仍使用旧版 `Bearer` 头，需单独配置一条不启用 `oauth2ResourceServer` 的 `SecurityFilterChain` 放行 `/schedule-admin/**`）。
   2. **请求头 HMAC 签名直调**（适合运维脚本 / CI / 外部系统集成，需 `allow-header-signature: true`）：
 

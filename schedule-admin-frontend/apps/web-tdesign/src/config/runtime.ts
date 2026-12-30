@@ -17,7 +17,7 @@ const defaultConfig: ScheduleAdminRuntimeConfig = {
   uiBasePath: '/schedule-admin',
   authEnabled: true,
   title: import.meta.env.VITE_APP_TITLE || 'Schedule Admin',
-  version: '0.0.2',
+  version: '0.0.3',
 };
 
 let cachedConfig: ScheduleAdminRuntimeConfig | null = null;
